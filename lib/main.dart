@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const MaterialApp(home: DigitalPetApp()));
+  runApp(const MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: DigitalPetApp(),
+  ));
 }
 
 class DigitalPetApp extends StatefulWidget {
@@ -15,25 +18,27 @@ class DigitalPetApp extends StatefulWidget {
 class _DigitalPetAppState extends State<DigitalPetApp> {
   String petName = "Your Pet";
 
-  int happinessLevel = 50; // 0..100
-  int hungerLevel = 50;    // 0..100
-  int energyLevel = 80;    // 0..100  (Part 2)
+  int happinessLevel = 50;
+  int hungerLevel = 50;
+  int energyLevel = 80;
 
-  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
 
+  // THREE TIMERS SET UP 
   Timer? _hungerTimer;
   Timer? _winTimer;
+  DateTime? _happinessStartTime;
 
-  DateTime? _happinessOver80Start;
+  String selectedActivity = "Run";
 
-  String selectedActivity = "Run"; // Part 2 activity dropdown
 
+  //SET UP FOR THE INIT STATE AND DISPOSE METHODS TO MANAGE THE TIMERS AND CONTROLLER
   @override
   void initState() {
     super.initState();
 
-    // Auto-increasing hunger every 30 seconds (Part 1)
-    _hungerTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+    _hungerTimer =
+        Timer.periodic(const Duration(seconds: 30), (_) {
       _autoIncreaseHunger();
     });
   }
@@ -42,71 +47,63 @@ class _DigitalPetAppState extends State<DigitalPetApp> {
   void dispose() {
     _hungerTimer?.cancel();
     _winTimer?.cancel();
-    _nameCtrl.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
-  // ---------- Helper methods ----------
-  int _clamp(int v) => v.clamp(0, 100);
 
-  Color _moodColor(int happiness) {
-    if (happiness > 70) return Colors.green;
-    if (happiness >= 30) return Colors.yellow;
+  //HEPER METHODS (VIEWS)
+  int _clamp(int value) => value.clamp(0, 100);
+//COLOR MOOD FILTER FOR THE PET IMAGE AND LOG
+  Color _moodColor() {
+    if (happinessLevel > 70) return Colors.green;
+    if (happinessLevel >= 30) return Colors.yellow;
     return Colors.red;
   }
-
-  String _moodText(int happiness) {
-    if (happiness > 70) return "Happy 😄";
-    if (happiness >= 30) return "Neutral 😐";
+  String _moodText() {
+    if (happinessLevel > 70) return "Happy 😄";
+    if (happinessLevel >= 30) return "Neutral 😐";
     return "Unhappy 😢";
   }
 
-  void _showPopup(String title, String msg) {
+  // UI BUTTON 
+  ButtonStyle _buttonStyle() {
+    return ElevatedButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: Colors.black,
+      elevation: 4,
+      shadowColor: const Color(0x3300C2A8),
+      padding:
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Colors.black12),
+      ),
+    );
+  }
+
+  // DIALOG BOX ELEMENT
+  void _showDialogBox(String title, String message) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text(title),
-        content: Text(msg),
+        backgroundColor: Colors.white,
+        title: Text(title,
+            style: const TextStyle(color: Colors.black)),
+        content: Text(message,
+            style: const TextStyle(color: Colors.black)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("OK"),
-          ),
+            child: const Text("OK",
+                style: TextStyle(color: Colors.black)),
+          )
         ],
       ),
     );
   }
 
-  // ---------- Game logic ----------
-  void _checkLoss() {
-    if (hungerLevel >= 100 && happinessLevel <= 10) {
-      _showPopup("Game Over", "Hunger hit 100 and happiness dropped to 10.");
-    }
-  }
-
-  void _startOrStopWinCheck() {
-    // Win: Happiness > 80 for 3 minutes
-    if (happinessLevel > 80) {
-      _happinessOver80Start ??= DateTime.now();
-
-      _winTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        final start = _happinessOver80Start;
-        if (start == null) return;
-
-        final elapsed = DateTime.now().difference(start);
-        if (elapsed.inMinutes >= 3) {
-          _showPopup("You Win! 🎉", "Your pet stayed very happy for 3 minutes!");
-          _winTimer?.cancel();
-          _winTimer = null;
-        }
-      });
-    } else {
-      _happinessOver80Start = null;
-      _winTimer?.cancel();
-      _winTimer = null;
-    }
-  }
-
+  // LOGIC CONTROLLERS FOR THE PROGRAM
   void _autoIncreaseHunger() {
     setState(() {
       hungerLevel = _clamp(hungerLevel + 5);
@@ -116,22 +113,18 @@ class _DigitalPetAppState extends State<DigitalPetApp> {
       }
 
       _checkLoss();
-      _startOrStopWinCheck();
+      _checkWin();
     });
   }
 
   void _playWithPet() {
     setState(() {
-      // Playing increases happiness but costs energy and raises hunger
       happinessLevel = _clamp(happinessLevel + 10);
       hungerLevel = _clamp(hungerLevel + 5);
       energyLevel = _clamp(energyLevel - 10);
 
-      // If hunger is too low, happiness drops (from the starter logic idea)
-      if (hungerLevel < 30) happinessLevel = _clamp(happinessLevel - 20);
-
       _checkLoss();
-      _startOrStopWinCheck();
+      _checkWin();
     });
   }
 
@@ -139,19 +132,17 @@ class _DigitalPetAppState extends State<DigitalPetApp> {
     setState(() {
       hungerLevel = _clamp(hungerLevel - 10);
 
-      // If hunger low, happiness drops; else increases
       if (hungerLevel < 30) {
-        happinessLevel = _clamp(happinessLevel - 20);
+        happinessLevel = _clamp(happinessLevel - 10);
       } else {
         happinessLevel = _clamp(happinessLevel + 10);
       }
 
       _checkLoss();
-      _startOrStopWinCheck();
+      _checkWin();
     });
   }
 
-  // Part 2: Activity selection affects happiness/energy/hunger
   void _doActivity() {
     setState(() {
       switch (selectedActivity) {
@@ -171,151 +162,244 @@ class _DigitalPetAppState extends State<DigitalPetApp> {
           break;
       }
 
-      if (hungerLevel >= 100) happinessLevel = _clamp(happinessLevel - 20);
-
       _checkLoss();
-      _startOrStopWinCheck();
+      _checkWin();
     });
   }
 
-  void _setName() {
-    final newName = _nameCtrl.text.trim();
-    if (newName.isEmpty) return;
-    setState(() => petName = newName);
-    _nameCtrl.clear();
+  void _checkLoss() {
+    if (hungerLevel >= 100 && happinessLevel <= 10) {
+      _showDialogBox(
+          "Game Over",
+          "You make your pet sad and hungry booooooo.");
+    }
   }
 
-  void _resetGame() {
+  void _checkWin() {
+    if (happinessLevel > 80) {
+      _happinessStartTime ??= DateTime.now();
+
+      _winTimer ??=
+          Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_happinessStartTime == null) return;
+
+        final duration =
+            DateTime.now().difference(_happinessStartTime!);
+
+        if (duration.inMinutes >= 3) {
+          _showDialogBox(
+              "You Win 🎉",
+              "Your pet stayed happy for 3 minutes!");
+          _winTimer?.cancel();
+          _winTimer = null;
+        }
+      });
+    } else {
+      _happinessStartTime = null;
+      _winTimer?.cancel();
+      _winTimer = null;
+    }
+  }
+
+  void _setPetName() {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) return;
+
     setState(() {
-      petName = "Your Pet";
-      happinessLevel = 50;
-      hungerLevel = 50;
-      energyLevel = 80;
-      selectedActivity = "Run";
-      _happinessOver80Start = null;
+      petName = name;
     });
-    _winTimer?.cancel();
-    _winTimer = null;
+
+    _nameController.clear();
   }
 
+  
+// UL BUILD METHOD (VIEWS)
   @override
   Widget build(BuildContext context) {
-    final mood = _moodText(happinessLevel);
-    final moodColor = _moodColor(happinessLevel);
-
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Digital Pet"),
-        actions: [
-          IconButton(
-            onPressed: _resetGame,
-            icon: const Icon(Icons.refresh),
-            tooltip: "Reset",
-          )
-        ],
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text(
+          "Digital Pet",
+          style: TextStyle(color: Colors.black),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: Column(
-            children: [
-              // Name customization (Part 1)
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: "Enter pet name",
-                  border: OutlineInputBorder(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+
+            // SET PET NAME (FEATURE 1)
+            TextField(
+              controller: _nameController,
+              style:
+                  const TextStyle(color: Colors.black),
+              decoration: const InputDecoration(
+                labelText: "Enter Pet Name",
+                labelStyle:
+                    TextStyle(color: Colors.black),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            ElevatedButton(
+              style: _buttonStyle(),
+              onPressed: _setPetName,
+              child: const Text("Set Name"),
+            ),
+
+            const SizedBox(height: 25),
+
+            Text(
+              "Name: $petName",
+              style: const TextStyle(
+                  fontSize: 20,
+                  color: Colors.black),
+            ),
+
+            const SizedBox(height: 15),
+
+            // COLOR FILTERED MOOD LOG (FEATURE 2)
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(
+                      horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: _moodColor().withOpacity(0.2),
+                borderRadius:
+                    BorderRadius.circular(25),
+              ),
+              child: Text(
+                _moodText(),
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold),
+              ),
+            ),
+
+            const SizedBox(height: 15),
+            ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                  _moodColor(),
+                  BlendMode.modulate),
+              child: Image.asset(
+                "assets/pet_image.png",
+                height: 200,
+              ),
+            ),
+
+            // PROCCESS LOGIC FOR THE HAPPINESS, HUNGER, AND ENERGY LEVELS (FEATURE 2)
+            const SizedBox(height: 20),
+            Text("Happiness: $happinessLevel",
+                style: const TextStyle(
+                    color: Colors.black)),
+            Text("Hunger: $hungerLevel",
+                style: const TextStyle(
+                    color: Colors.black)),
+
+
+            // BUTTONS AND DROPDOWN BUTTON FOR THE ACTIVITIES (FEATURE 3)
+            const SizedBox(height: 20),
+            DropdownButton<String>(
+              value: selectedActivity,
+              dropdownColor: Colors.white,
+              style:
+                  const TextStyle(color: Colors.black),
+              items: const [
+                DropdownMenuItem(
+                    value: "Run",
+                    child: Text("Run")),
+                DropdownMenuItem(
+                    value: "Sleep",
+                    child: Text("Sleep")),
+                DropdownMenuItem(
+                    value: "Train",
+                    child: Text("Train")),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() =>
+                    selectedActivity = value);
+              },
+            ),
+
+            const SizedBox(height: 20),
+
+            // ROW ALIGNED BUTTONS FOR THE INTERACTIONS (FEATURE 3)
+            Row(
+              mainAxisAlignment:
+                  MainAxisAlignment.spaceEvenly,
+              children: [
+                ElevatedButton(
+                  style: _buttonStyle(),
+                  onPressed: _playWithPet,
+                  child: const Text("Play"),
                 ),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: _setName,
-                child: const Text("Set Name"),
-              ),
-
-              const SizedBox(height: 18),
-              Text("Name: $petName", style: const TextStyle(fontSize: 20)),
-              const SizedBox(height: 8),
-
-              // Mood indicator (Part 1)
-              Text("Mood: $mood", style: const TextStyle(fontSize: 18)),
-              const SizedBox(height: 12),
-
-              // Pet image with ColorFiltered (Part 1)
-              ColorFiltered(
-                colorFilter: ColorFilter.mode(moodColor, BlendMode.modulate),
-                child: Image.asset(
-                  "assets/pet_image.png",
-                  height: 180,
+                ElevatedButton(
+                  style: _buttonStyle(),
+                  onPressed: _doActivity,
+                  child:
+                      const Text("Do Activity"),
                 ),
-              ),
+                ElevatedButton(
+                  style: _buttonStyle(),
+                  onPressed: _feedPet,
+                  child: const Text("Feed"),
+                ),
+              ],
+            ),
 
-              const SizedBox(height: 18),
-              Text("Happiness: $happinessLevel", style: const TextStyle(fontSize: 18)),
-              Text("Hunger: $hungerLevel", style: const TextStyle(fontSize: 18)),
+            // ENERGY LEVEL PROGRESS BAR (FEATURE 5)
+            const SizedBox(height: 40),
+            const Text("Energy Level",
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight:
+                        FontWeight.bold,
+                    color: Colors.black)),
 
-              const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-              // Energy bar (Part 2)
-              Row(
-                children: [
-                  const Text("Energy:", style: TextStyle(fontSize: 16)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: LinearProgressIndicator(value: energyLevel / 100),
+            // A BIT CUSTOMIZE COLOR FOR THE BAR WITH NEON AESTHETIC (FEATURE 5)
+            Container(
+              decoration: BoxDecoration(
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(
+                            0x6600C2A8)
+                        .withOpacity(0.6),
+                    blurRadius: 15,
+                    spreadRadius: 2,
                   ),
-                  const SizedBox(width: 10),
-                  Text("$energyLevel"),
                 ],
               ),
-
-              const SizedBox(height: 18),
-
-              // Buttons
-              ElevatedButton(
-                onPressed: _playWithPet,
-                child: const Text("Play with Your Pet"),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: _feedPet,
-                child: const Text("Feed Your Pet"),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Activity selection (Part 2)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text("Activity: "),
-                  const SizedBox(width: 10),
-                  DropdownButton<String>(
-                    value: selectedActivity,
-                    items: const [
-                      DropdownMenuItem(value: "Run", child: Text("Run")),
-                      DropdownMenuItem(value: "Sleep", child: Text("Sleep")),
-                      DropdownMenuItem(value: "Train", child: Text("Train")),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() => selectedActivity = v);
-                    },
+              child: ClipRRect(
+                borderRadius:
+                    BorderRadius.circular(20),
+                child:
+                    LinearProgressIndicator(
+                  value: energyLevel / 100,
+                  minHeight: 16,
+                  backgroundColor:
+                      Colors.grey.shade200,
+                  valueColor:
+                      const AlwaysStoppedAnimation<
+                          Color>(
+                    Color(0xFF00C2A8),
                   ),
-                ],
+                ),
               ),
-              ElevatedButton(
-                onPressed: _doActivity,
-                child: const Text("Do Activity"),
-              ),
+            ),
 
-              const SizedBox(height: 10),
-              Text(
-                "Win: Happiness > 80 for 3 minutes\nLoss: Hunger = 100 AND Happiness <= 10",
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+            const SizedBox(height: 5),
+            Text("$energyLevel / 100",
+                style: const TextStyle(
+                    color: Colors.black)),
+
+          ],
         ),
       ),
     );
